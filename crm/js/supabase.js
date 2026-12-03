@@ -1,3 +1,134 @@
+// Availability errors never contain tokens, credentials or response bodies.
+let crmSessionFailure = null;
+function getCrmSessionFailure() {
+  return crmSessionFailure;
+}
+function crmServiceError({
+  status = 0,
+  code = "",
+  network = false,
+  timeout = false,
+} = {}) {
+  let category = "server",
+    message =
+      "O serviço está temporariamente indisponível. Tente novamente em instantes.";
+  if (network || timeout) {
+    category = "connection";
+    message = timeout
+      ? "O servidor demorou para responder. Tente novamente; sua sessão foi preservada."
+      : "Não foi possível conectar ao serviço. Verifique sua conexão e tente novamente; sua sessão foi preservada.";
+  } else if (status === 540)
+    message =
+      "O serviço de dados está pausado. Contate o administrador para reativá-lo. Sua sessão foi preservada.";
+  else if (status === 402)
+    message =
+      "O serviço de dados está temporariamente restrito. Contate o administrador; sua sessão foi preservada.";
+  else if (status === 429) {
+    category = "rate_limit";
+    message =
+      "Muitas tentativas em pouco tempo. Aguarde alguns minutos e tente novamente.";
+  } else if (/invalid.*(?:api|key)|invalid_api_key/i.test(code)) {
+    category = "configuration";
+    message =
+      "A conexão do serviço precisa ser verificada pelo administrador. Sua sessão foi preservada.";
+  } else if (status === 401) {
+    category = "authentication";
+    message = "Sua sessão expirou. Entre novamente para continuar.";
+  } else if (status === 403) {
+    category = "authorization";
+    message = "Você não possui permissão para realizar esta ação.";
+  } else if ([400, 409, 422].includes(status)) {
+    category = "validation";
+    message = "Revise os dados informados e tente novamente.";
+  }
+  const error = new Error(message);
+  error.category = category;
+  error.status = status;
+  error.code =
+    code ||
+    (timeout
+      ? "REQUEST_TIMEOUT"
+      : network
+        ? "NETWORK_ERROR"
+        : "SERVICE_UNAVAILABLE");
+  error.retriable = ["server", "connection", "rate_limit"].includes(category);
+  return error;
+}
+async function crmFetch(url, options = {}) {
+  const timed =
+    !options.signal &&
+    typeof AbortController !== "undefined" &&
+    typeof setTimeout !== "undefined";
+  const controller = timed ? new AbortController() : null;
+  let expired = false;
+  const timer = timed
+    ? setTimeout(() => {
+        expired = true;
+        controller.abort();
+      }, 12000)
+    : null;
+  try {
+    const response = await fetch(url, {
+      ...options,
+      ...(controller ? { signal: controller.signal } : {}),
+    });
+    response.crmAbort = () => controller?.abort();
+    return response;
+  } catch {
+    throw crmServiceError({ network: true, timeout: expired });
+  } finally {
+    if (timer !== null) clearTimeout(timer);
+  }
+}
+async function crmRead(response, format = "json") {
+  let timer;
+  try {
+    const body = response[format]();
+    if (typeof setTimeout === "undefined") return await body;
+    return await Promise.race([
+      body,
+      new Promise((resolve, reject) => {
+        timer = setTimeout(() => {
+          response.crmAbort?.();
+          reject(crmServiceError({ timeout: true }));
+        }, 12000);
+      }),
+    ]);
+  } catch (error) {
+    if (error?.category) throw error;
+    if (error?.name === "SyntaxError")
+      throw crmServiceError({ code: "INVALID_RESPONSE" });
+    throw crmServiceError({ network: true });
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}
+function crmErrorPresentation(
+  error,
+  fallback = "Não foi possível concluir a operação. Tente novamente.",
+) {
+  const titles = {
+    connection: "Falha de conexão",
+    server: "Serviço temporariamente indisponível",
+    configuration: "Conexão do serviço indisponível",
+    authentication: "Autenticação necessária",
+    authorization: "Permissão insuficiente",
+    rate_limit: "Aguarde para tentar novamente",
+    validation: "Revise os dados informados",
+  };
+  return {
+    title: titles[error?.category] || "Não foi possível validar o acesso",
+    message: error?.message || fallback,
+  };
+}
+
+function crmFriendlyError(
+  error,
+  fallback = "Não foi possível concluir a operação. Tente novamente.",
+) {
+  return error?.category ? error.message : fallback;
+}
+
 function getStoredSession() {
   try {
     const persistent = localStorage.getItem("vc-imob-session");
@@ -30,13 +161,14 @@ function clearOrganizationContext() {
 }
 
 async function refreshStoredSession(session) {
+  crmSessionFailure = null;
   if (!session?.refresh_token || !isSupabaseConfigured()) {
     clearStoredSession();
     return null;
   }
 
   try {
-    const response = await fetch(`${CRM_CONFIG.supabaseUrl}/auth/v1/token?grant_type=refresh_token`, {
+    const response = await crmFetch(`${CRM_CONFIG.supabaseUrl}/auth/v1/token?grant_type=refresh_token`, {
       method: "POST",
       headers: {
         apikey: CRM_CONFIG.supabasePublishableKey,
@@ -47,24 +179,30 @@ async function refreshStoredSession(session) {
     });
 
     if (!response.ok) {
-      if ([400, 401, 403].includes(response.status)) clearStoredSession();
-      return [400, 401, 403].includes(response.status) ? null : session;
+      if (response.status >= 500 || [402,429].includes(response.status)) { crmSessionFailure = crmServiceError({ status: response.status }); return session; }
+      const detail = await crmRead(response);
+      const failure = crmServiceError({ status: response.status, code: detail?.code || detail?.error || (/invalid.*(?:api|key)/i.test(detail?.message || "") ? "invalid_api_key" : "") });
+      if ([400, 401].includes(response.status) && failure.category !== "configuration") { clearStoredSession(); return null; }
+      crmSessionFailure = failure;
+      return session;
     }
 
-    const refreshed = await response.json();
+    const refreshed = await crmRead(response);
     if (!refreshed?.access_token || !refreshed?.refresh_token) {
-      clearStoredSession();
-      return null;
+      crmSessionFailure = crmServiceError({ code: "INVALID_AUTH_RESPONSE" });
+      return session;
     }
     storeSession(refreshed);
     return refreshed;
-  } catch {
+  } catch (error) {
     // A temporary network failure must not erase a refresh token that can be retried later.
+    crmSessionFailure = error;
     return session;
   }
 }
 
 async function getValidSession(options = {}) {
+  if (options.verify) crmSessionFailure = null;
   const session = getStoredSession();
   if (!session?.access_token) return null;
 
@@ -73,19 +211,23 @@ async function getValidSession(options = {}) {
   if (!options.verify) return session;
 
   try {
-    const response = await fetch(`${CRM_CONFIG.supabaseUrl}/auth/v1/user`, {
+    const response = await crmFetch(`${CRM_CONFIG.supabaseUrl}/auth/v1/user`, {
       headers: { apikey: CRM_CONFIG.supabasePublishableKey, Authorization: `Bearer ${session.access_token}` }
     });
     if (response.ok) {
-      const user = await response.json();
+      const user = await crmRead(response);
       const verified = { ...session, user: user || session.user };
       storeSession(verified);
       return verified;
     }
-    if (response.status === 401 || response.status === 403) return refreshStoredSession(session);
+    if (response.status === 401) return refreshStoredSession(session);
+    if (response.status >= 500 || [402,429].includes(response.status)) { crmSessionFailure = crmServiceError({ status: response.status }); return session; }
+    const detail = await crmRead(response);
+    crmSessionFailure = crmServiceError({ status: response.status, code: detail?.code || (/invalid.*(?:api|key)/i.test(detail?.message || "") ? "invalid_api_key" : "") });
     return session;
-  } catch {
+  } catch (error) {
     // Offline/transient network errors must not destroy an otherwise unexpired local session.
+    crmSessionFailure = error;
     return session;
   }
 }
@@ -94,6 +236,7 @@ async function supabaseRequest(path, options = {}) {
   if (!isSupabaseConfigured()) throw new Error("Supabase ainda não foi configurado.");
 
   const session = await getValidSession();
+  if (getCrmSessionFailure()) throw getCrmSessionFailure();
   const headers = {
     apikey: CRM_CONFIG.supabasePublishableKey,
     "Content-Type": "application/json",
@@ -102,8 +245,8 @@ async function supabaseRequest(path, options = {}) {
 
   if (session?.access_token) headers.Authorization = `Bearer ${session.access_token}`;
 
-  const response = await fetch(`${CRM_CONFIG.supabaseUrl}${path}`, { ...options, headers });
-  const text = await response.text();
+  const response = await crmFetch(`${CRM_CONFIG.supabaseUrl}${path}`, { ...options, headers });
+  const text = await crmRead(response, "text");
   let data = null;
 
   try { data = text ? JSON.parse(text) : null; } catch { data = text; }
@@ -112,7 +255,8 @@ async function supabaseRequest(path, options = {}) {
     const rawMessage = data?.message || data?.error_description || "Não foi possível concluir a operação.";
     const message = friendlySupabaseError({ path, method: options.method || "GET", status: response.status, code: data?.code, rawMessage });
     console.error("CRM request failed", { operation: `${options.method || "GET"} ${String(path).split("?")[0]}`, status: response.status, code: data?.code || "unknown", timestamp: new Date().toISOString() });
-    const requestError = new Error(message);
+    const requestError = crmServiceError({ status: response.status, code: data?.code || (/invalid.*(?:api|key)/i.test(rawMessage) ? "invalid_api_key" : "") });
+    if (!["server", "configuration", "rate_limit"].includes(requestError.category) || response.status < 500 && ![401,403,402,429,404].includes(response.status)) requestError.message = message;
     requestError.status = response.status;
     requestError.code = data?.code || null;
     throw requestError;
@@ -122,6 +266,7 @@ async function supabaseRequest(path, options = {}) {
 }
 
 function friendlySupabaseError({ path, method, status, code, rawMessage }) {
+  if (status >= 500 || status === 402 || status === 429) return crmServiceError({ status, code }).message;
   const exact = { "Team member limit reached": "O limite de pessoas do seu plano foi atingido. Consulte Plano / Assinatura para ver as opções.", "Acesso comercial negado": "Sua conta não tem acesso a este recurso no plano atual.", "Acesso ao plano negado": "Somente proprietários e gerentes podem consultar a assinatura." };
   if (exact[rawMessage]) return exact[rawMessage];
   if (status === 401) return "Sua sessão expirou. Entre novamente para continuar.";
@@ -139,7 +284,7 @@ function friendlySupabaseError({ path, method, status, code, rawMessage }) {
 
 async function signInWithPassword(email, password) {
   if (!isSupabaseConfigured()) throw new Error("Login temporariamente indisponível.");
-  const response = await fetch(`${CRM_CONFIG.supabaseUrl}/auth/v1/token?grant_type=password`, {
+  const response = await crmFetch(`${CRM_CONFIG.supabaseUrl}/auth/v1/token?grant_type=password`, {
     method: "POST",
     headers: {
       apikey: CRM_CONFIG.supabasePublishableKey,
@@ -148,13 +293,17 @@ async function signInWithPassword(email, password) {
     },
     body: JSON.stringify({ email, password })
   });
-  const result = await response.json().catch(() => null);
+  if (!response.ok && (response.status >= 500 || [402,429].includes(response.status))) throw crmServiceError({ status: response.status });
+  const result = await crmRead(response);
   if (!response.ok) {
-    if (response.status === 429) throw new Error("Muitas tentativas em pouco tempo. Aguarde alguns minutos e tente novamente.");
-    if (response.status === 400 || response.status === 401) throw new Error("E-mail ou senha incorretos.");
-    throw new Error("Não foi possível entrar agora. Tente novamente.");
+    const failure = crmServiceError({ status: response.status, code: result?.code || result?.error || (/invalid.*(?:api|key)/i.test(result?.message || "") ? "invalid_api_key" : "") });
+    if ([400, 401].includes(response.status) && failure.category !== "configuration") {
+      failure.category = "authentication"; failure.retriable = false;
+      failure.message = result?.code === "email_not_confirmed" ? "Confirme seu e-mail antes de entrar." : "E-mail ou senha incorretos.";
+    }
+    throw failure;
   }
-  if (!result?.access_token || !result?.refresh_token || !result?.user?.id) throw new Error("Não foi possível validar a sessão. Tente novamente.");
+  if (!result?.access_token || !result?.refresh_token || !result?.user?.id) throw crmServiceError({ code: "INVALID_AUTH_RESPONSE" });
 
   storeSession(result);
   clearOrganizationContext();
@@ -163,12 +312,13 @@ async function signInWithPassword(email, password) {
 
 async function signUpPublicAccount(payload) {
   if (!isSupabaseConfigured()) throw new Error("Cadastro temporariamente indisponível.");
-  const capability = await fetch(`${CRM_CONFIG.supabaseUrl}/rest/v1/rpc/public_signup_available`, {
+  const capability = await crmFetch(`${CRM_CONFIG.supabaseUrl}/rest/v1/rpc/public_signup_available`, {
     method: "POST", headers: { apikey: CRM_CONFIG.supabasePublishableKey, "Content-Type": "application/json" }, body: "{}"
   });
-  if (!capability.ok || await capability.json().catch(() => false) !== true) throw new Error("O cadastro está aguardando uma atualização segura do serviço. Tente novamente mais tarde.");
+  if (!capability.ok && (capability.status >= 500 || [402,429].includes(capability.status))) throw crmServiceError({ status: capability.status });
+  if (!capability.ok || await crmRead(capability) !== true) throw new Error("O cadastro está aguardando uma atualização segura do serviço. Tente novamente mais tarde.");
   const redirectTo = getAuthConfirmationRedirectUrl();
-  const response = await fetch(`${CRM_CONFIG.supabaseUrl}/auth/v1/signup?redirect_to=${encodeURIComponent(redirectTo)}`, {
+  const response = await crmFetch(`${CRM_CONFIG.supabaseUrl}/auth/v1/signup?redirect_to=${encodeURIComponent(redirectTo)}`, {
     method: "POST",
     headers: { apikey: CRM_CONFIG.supabasePublishableKey, "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -186,10 +336,11 @@ async function signUpPublicAccount(payload) {
       }
     })
   });
-  const text = await response.text();
+  const text = await crmRead(response, "text");
   let result = null;
   try { result = text ? JSON.parse(text) : null; } catch { result = null; }
   if (!response.ok) {
+    if (response.status >= 500 || [402,429].includes(response.status)) throw crmServiceError({ status: response.status });
     const detail = String(result?.msg || result?.message || "");
     if (/already registered|already exists|user exists/i.test(detail)) throw new Error("Já existe uma conta com este e-mail.");
     if (response.status === 429) throw new Error("Muitas tentativas em pouco tempo. Aguarde alguns minutos e tente novamente.");
@@ -209,11 +360,12 @@ function getAuthConfirmationRedirectUrl() {
 async function resendSignupConfirmation(email) {
   if (!isSupabaseConfigured()) throw new Error("Confirmação temporariamente indisponível.");
   const redirectTo = getAuthConfirmationRedirectUrl();
-  const response = await fetch(`${CRM_CONFIG.supabaseUrl}/auth/v1/resend?redirect_to=${encodeURIComponent(redirectTo)}`, {
+  const response = await crmFetch(`${CRM_CONFIG.supabaseUrl}/auth/v1/resend?redirect_to=${encodeURIComponent(redirectTo)}`, {
     method: "POST",
     headers: { apikey: CRM_CONFIG.supabasePublishableKey, "Content-Type": "application/json" },
     body: JSON.stringify({ type: "signup", email: String(email || "").trim().toLowerCase() })
   });
+  if (response.status >= 500 || response.status === 402) throw crmServiceError({ status: response.status });
   if (response.status === 429) throw new Error("Aguarde alguns minutos antes de solicitar outro e-mail.");
   if (!response.ok) throw new Error("Não foi possível reenviar agora. Aguarde e tente novamente.");
   return true;
@@ -229,12 +381,13 @@ async function consumeAuthConfirmationRedirect() {
   }
   const accessToken = params.get("access_token"), refreshToken = params.get("refresh_token");
   if (!accessToken || !refreshToken) return { status: "confirmed", session: false };
-  const response = await fetch(`${CRM_CONFIG.supabaseUrl}/auth/v1/user`, {
+  const response = await crmFetch(`${CRM_CONFIG.supabaseUrl}/auth/v1/user`, {
     headers: { apikey: CRM_CONFIG.supabasePublishableKey, Authorization: `Bearer ${accessToken}` }
   });
   window.history.replaceState({}, document.title, window.location.pathname);
+  if (!response.ok && (response.status >= 500 || [402,429].includes(response.status))) throw crmServiceError({ status: response.status });
   if (!response.ok) return { status: "error", message: "Seu e-mail foi confirmado, mas a sessão não pôde ser iniciada. Entre com seu e-mail e senha." };
-  const user = await response.json();
+  const user = await crmRead(response);
   const expiresIn = Number(params.get("expires_in") || 3600);
   storeSession({ access_token: accessToken, refresh_token: refreshToken, token_type: params.get("token_type") || "bearer", expires_in: expiresIn, expires_at: Math.floor(Date.now()/1000)+expiresIn, user });
   clearOrganizationContext();

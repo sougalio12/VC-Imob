@@ -40,13 +40,19 @@
     </section>
   </main>
   <script src="./js/config.js?v=premium-20260922"></script>
-  <script src="./js/supabase.js?v=premium-20260922"></script>
-  <script src="./js/auth.js?v=premium-20260922"></script>
+  <script src="./js/supabase.js?v=availability-20261203"></script>
+  <script src="./js/auth.js?v=availability-20261203"></script>
   <script src="./js/native.js?v=phase-h-20260903"></script>
   <script src="./js/pwa.js?v=premium-20260922"></script>
   <script src="./js/password-toggle.js?v=auth-persistence-20260921"></script>
   <script>
-    (async () => { if (isDemoMode() || await getValidSession({ verify: true })) window.location.replace('./index.html'); })();
+    (async () => {
+      if (isDemoMode()) { window.location.replace('./index.html'); return; }
+      const session = await getValidSession({ verify: true });
+      const failure = getCrmSessionFailure();
+      if (failure) { document.getElementById('loginError').textContent = failure.message; return; }
+      if (isDemoMode() || session) window.location.replace('./index.html');
+    })();
     const form = document.getElementById('loginForm');
     const error = document.getElementById('loginError');
     const submit = form.querySelector('button[type="submit"]');
