@@ -1,0 +1,32 @@
+name: Monitoramento de disponibilidade
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/availability.yml"
+      - "scripts/monitor-availability.mjs"
+      - "crm/js/config.js"
+  schedule:
+    - cron: "13,43 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+concurrency:
+  group: vc-imob-availability
+  cancel-in-progress: false
+jobs:
+  availability:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verificar site, CRM, autenticação e banco
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/monitor-availability.mjs

@@ -105,7 +105,7 @@ async function getMyAccessState() {
     const rows = await callCrmRpc("get_my_access_state", { target_organization: await getActiveOrganizationId() });
     return rows?.[0] || { status: "expired", is_entitled: false, can_manage_billing: false };
   } catch (error) {
-    if (error?.code === "PGRST202" || error?.status === 404) return { status: "legacy", is_entitled: true, can_manage_billing: false, legacy_compat: true };
+    if (error?.code === "PGRST202") return { status: "legacy", is_entitled: true, can_manage_billing: false, legacy_compat: true };
     throw error;
   }
 }

@@ -46,7 +46,8 @@ async function renderCurrentView() {
   } catch (error) {
     const retry = createElement("button", { text: "Tentar novamente", type: "button", className: "crm-button crm-button-primary" });
     retry.addEventListener("click", renderCurrentView);
-    root.replaceChildren(createEmptyState("Não foi possível carregar esta área", "Verifique sua conexão e seu acesso à organização.", retry));
+    const state = crmErrorPresentation(error, "Não foi possível carregar esta área.");
+    root.replaceChildren(createEmptyState(state.title, state.message, retry));
   }
 }
 function navigateCrm(view, options = {}) { if (!CRM_VIEWS[view]) return; document.body.dataset.view = view; document.getElementById("pageTitle").textContent = CRM_VIEWS[view][0]; document.getElementById("pageEyebrow").textContent = CRM_VIEWS[view][1]; document.querySelectorAll("[data-view-link]").forEach(button => { const active = button.dataset.viewLink === view; button.classList.toggle("is-active", active); if (active) button.setAttribute("aria-current", "page"); else button.removeAttribute("aria-current"); }); const more = document.getElementById("mobileMoreButton"); const secondaryView = !["dashboard", "leads", "kanban", "agenda"].includes(view); more?.classList.toggle("is-active", secondaryView); if (secondaryView) more?.setAttribute("aria-current", "page"); else more?.removeAttribute("aria-current"); if (!options.preserveHistory && window.location.hash !== `#${view}`) window.history.replaceState({}, "", `${window.location.pathname}${window.location.search}#${view}`); toggleSidebar(false); more?.setAttribute("aria-expanded", "false"); renderCurrentView(); }
@@ -71,16 +72,15 @@ document.addEventListener("DOMContentLoaded", async () => {
   try {
     await initializeOrganizationContext();
   } catch (error) {
-    const root = document.getElementById("crmContent");
-    const logout = createElement("button", { className: "crm-button crm-button-primary", text: "Sair", type: "button" });
-    logout.addEventListener("click", logoutCrm);
-    root.replaceChildren(createEmptyState("Acesso à organização indisponível", error.message || "Não foi possível validar sua organização.", logout));
+    renderCrmAvailabilityError(error);
     return;
   }
 
   document.getElementById("demoBadge").hidden = !isDemoMode();
   const membership = await getActiveMembership();
-  const accessState = await getMyAccessState().catch(() => ({ status: "expired", is_entitled: false }));
+  let accessState;
+  try { accessState = await getMyAccessState(); }
+  catch (error) { renderCrmAvailabilityError(error); return; }
   if (!accessState.is_entitled && !isDemoMode()) {
     document.body.classList.add("is-restricted");
     document.querySelectorAll('[data-view-link]:not([data-view-link="billing"])').forEach(item => { item.hidden = true; });

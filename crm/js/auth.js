@@ -17,7 +17,10 @@ function isAuthenticated() {
 
 async function requireCrmSession() {
   if (isDemoMode()) return true;
-  if (await getValidSession({ verify: true })) return true;
+  const session = await getValidSession({ verify: true });
+  const failure = getCrmSessionFailure();
+  if (failure) { renderCrmAvailabilityError(failure); return false; }
+  if (session) return true;
 
   window.location.replace("./login.html");
   return false;
@@ -28,4 +31,19 @@ async function logoutCrm() {
   resetOrganizationContext();
   await signOutFromSupabase();
   window.location.replace("./login.html");
+}
+
+function renderCrmAvailabilityError(error) {
+  const root = document.getElementById("crmContent");
+  if (!root) return;
+  const state = crmErrorPresentation(error);
+  const section = document.createElement("section");
+  section.className = "empty-state"; section.setAttribute("role", "alert");
+  const title = document.createElement("h2"); title.textContent = state.title;
+  const message = document.createElement("p"); message.textContent = state.message;
+  const retry = document.createElement("button"); retry.type = "button"; retry.className = "crm-button crm-button-primary"; retry.textContent = "Tentar novamente";
+  retry.addEventListener("click", () => window.location.reload());
+  const logout = document.createElement("button"); logout.type = "button"; logout.className = "crm-button crm-button-outline"; logout.textContent = "Sair";
+  logout.addEventListener("click", logoutCrm);
+  section.append(title, message, retry, logout); root.replaceChildren(section);
 }
