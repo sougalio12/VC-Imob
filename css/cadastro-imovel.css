@@ -11,7 +11,7 @@
 body { margin: 0; }
 main { max-width: 48rem; margin: auto; padding: 1rem clamp(1rem, 4vw, 2rem); }
 header { padding: 1rem 0; }
-header img { border-radius: .6rem; object-fit: cover; }
+header img { display: block; width: min(13rem, 100%); height: auto; border-radius: .6rem; }
 h1, h2, legend { font-family: Georgia, serif; line-height: 1.15; }
 h1 { font-size: clamp(2rem, 6vw, 3rem); margin: .7rem 0; }
 section { background: #fffcf6; border: 1px solid var(--edge); border-radius: 1rem; padding: clamp(1rem, 4vw, 2rem); }
