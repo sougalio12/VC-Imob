@@ -1,3 +1,8 @@
+function intakeCrmRoute() {
+  const match = location.hash.match(/^#acquisitions\/intake\/([a-f0-9-]{36})(?:\/report\/([a-f0-9-]{36}))?$/);
+  return match ? { requestId: match[1], reportId: match[2], hash: match[0] } : null;
+}
+
 function isDemoMode() {
   return sessionStorage.getItem("vc-imob-demo") === "true";
 }
@@ -22,7 +27,7 @@ async function requireCrmSession() {
   if (failure) { renderCrmAvailabilityError(failure); return false; }
   if (session) return true;
 
-  window.location.replace("./login.html");
+  window.location.replace("./login.html" + (intakeCrmRoute()?.hash || ""));
   return false;
 }
 
