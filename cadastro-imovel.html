@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <title>Cadastro de imóvel | VC Imob</title>
+  <link rel="stylesheet" href="/css/cadastro-imovel.css">
+  <script src="/js/site-lead.js" defer></script>
+  <script type="module" src="/js/cadastro-imovel.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <img src="/assets/images/4d6f85cd-fe07-4c5c-bbbf-be216a48a1b1.jpeg" alt="VC Imob" width="80" height="80">
+      <h1>Cadastre seu imóvel</h1>
+      <p>Envie os dados e as fotos para avaliação de Valdiney Capistrano.</p>
+    </header>
+    <section id="form-panel" aria-label="Cadastro de imóvel">
+      <label for="steps" id="step-label">Etapa 1 de 6</label>
+      <progress id="steps" value="1" max="6"></progress>
+      <p class="hint">* Campo obrigatório</p>
+      <form id="cadastro" novalidate hidden>
+        <fieldset id="photos">
+          <legend>Fotos e autorizações</legend>
+          <p>Adicione até 30 fotos. Escolha a principal e ajuste a ordem antes de enviar. Evite fotografar documentos ou pessoas.</p>
+          <div class="photo-controls">
+            <label>Escolher da galeria<input id="gallery" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif" multiple></label>
+            <label>Tirar foto<input id="camera" type="file" accept="image/*" capture="environment"></label>
+          </div>
+          <p id="photo-message" role="status"></p>
+          <ol id="photo-list"></ol>
+          <label class="check"><input type="checkbox" name="consent" required> Concordo com o tratamento dos meus dados para avaliação do imóvel e contato sobre este cadastro. *</label>
+          <label class="check"><input type="checkbox" name="publish"> Autorizo a divulgação dos dados do imóvel e das fotos após revisão do corretor.</label>
+          <p><a href="/crm/privacidade.html#cadastro-de-imovel" target="_blank" rel="noopener">Política de privacidade</a></p>
+        </fieldset>
+        <div hidden><label>Deixe em branco<input name="website" tabindex="-1" autocomplete="off"></label></div>
+        <p id="error" role="alert"></p>
+        <div id="sending" hidden>
+          <label for="upload-progress" id="upload-label">Enviando</label>
+          <progress id="upload-progress" max="1" value="0"></progress>
+        </div>
+        <div class="actions">
+          <button type="button" id="previous">Voltar</button>
+          <button type="submit" id="next">Continuar</button>
+        </div>
+      </form>
+      <noscript>Ative o JavaScript para preencher e enviar o cadastro.</noscript>
+    </section>
+    <section id="success" hidden tabindex="-1" aria-labelledby="success-title">
+      <h2 id="success-title">Cadastro recebido</h2>
+      <p>Guarde o protocolo para acompanhar a solicitação com o corretor.</p>
+      <output id="protocol"></output>
+    </section>
+    <footer>Valdiney Capistrano · CRECI-MT 15368 · CNAI 43379</footer>
+  </main>
+</body>
+</html>

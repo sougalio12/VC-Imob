@@ -1,0 +1,46 @@
+:root {
+  color-scheme: light;
+  font: 1rem/1.5 system-ui, sans-serif;
+  color: #39281c;
+  background: #f3ebdf;
+  --accent: #74522b;
+  --edge: #c9b293;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; }
+main { max-width: 48rem; margin: auto; padding: 1rem clamp(1rem, 4vw, 2rem); }
+header { padding: 1rem 0; }
+header img { border-radius: .6rem; object-fit: cover; }
+h1, h2, legend { font-family: Georgia, serif; line-height: 1.15; }
+h1 { font-size: clamp(2rem, 6vw, 3rem); margin: .7rem 0; }
+section { background: #fffcf6; border: 1px solid var(--edge); border-radius: 1rem; padding: clamp(1rem, 4vw, 2rem); }
+fieldset { border: 0; margin: 0; padding: 0; min-inline-size: 0; }
+legend { font-size: 1.6rem; margin: .5rem 0 1rem; }
+label { display: grid; gap: .3rem; font-weight: 600; min-width: 0; }
+.field-grid, .photo-controls { display: grid; gap: 1rem; }
+input, textarea, select, button { font: inherit; }
+input, textarea, select { color: inherit; background: white; padding: .6rem; border: 1px solid var(--edge); border-radius: .45rem; width: 100%; min-height: 44px; }
+input[type=checkbox] { width: 1.25rem; min-height: 1.25rem; accent-color: var(--accent); }
+.check { display: flex; align-items: baseline; gap: .55rem; margin: .6rem 0; }
+.check input { flex-shrink: 0; }
+a { color: var(--accent); }
+button { min-height: 44px; padding: .5rem .9rem; border-radius: .45rem; border: 1px solid var(--accent); color: var(--accent); background: #fff; cursor: pointer; }
+button:disabled { opacity: .65; cursor: default; }
+#next { background: var(--accent); color: white; margin-left: auto; }
+.actions { display: flex; gap: .65rem; margin-top: 1rem; }
+progress { width: 100%; accent-color: var(--accent); }
+#photo-list { padding: 0; list-style: none; display: grid; gap: .6rem; }
+#photo-list li { border: 1px solid var(--edge); border-radius: .5rem; padding: .6rem; display: grid; gap: .5rem; }
+#photo-list img { width: 100%; height: 8rem; object-fit: cover; border-radius: .3rem; }
+.photo-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
+#error { color: #912e20; }
+#error:empty, #photo-message:empty { margin: 0; }
+output { overflow-wrap: anywhere; font-weight: 700; }
+.hint, footer { font-size: .875rem; }
+footer { padding: 1.2rem 0; }
+:focus-visible { outline: 3px solid #946d39; outline-offset: 2px; }
+@media (min-width: 36rem) {
+  .field-grid, .photo-controls, #photo-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .field-grid textarea { min-height: 6rem; }
+}

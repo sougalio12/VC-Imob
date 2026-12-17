@@ -17,6 +17,7 @@ async function renderAcquisitions(root) {
   const [membership,owners,acquisitions,members]=await Promise.all([getActiveMembership(),captureRows("property_owners","&select=*&order=full_name"),captureRows("property_acquisitions","&select=*&order=updated_at.desc"),isDemoMode()?Promise.resolve([]):getTeamMembers().catch(()=>[])]);
   if(!root.isConnected)return; root.replaceChildren();
   const canManage=["owner","manager"].includes(membership.role), toolbar=createElement("div",{className:"toolbar"}),filters=createElement("div",{className:"toolbar-controls"}),stage=createElement("select",{className:"filter-select",attrs:{"aria-label":"Filtrar etapa de captação"}}),assignee=createElement("select",{className:"filter-select",attrs:{"aria-label":"Filtrar responsável"}});
+  if (canManage && !isDemoMode()) void renderIntakeQueue(root, () => renderAcquisitions(root));
   stage.append(new Option("Todas as etapas","")); CAPTURE_STAGES.forEach(([value,text])=>stage.append(new Option(text,value)));
   assignee.append(new Option("Todos os responsáveis","")); members.filter(item=>item.status==="active").forEach(item=>assignee.append(new Option(item.full_name||"Membro",item.user_id)));
   filters.append(stage); if(canManage)filters.append(assignee); toolbar.append(filters);
