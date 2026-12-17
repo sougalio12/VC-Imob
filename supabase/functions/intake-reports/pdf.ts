@@ -1,4 +1,4 @@
-import { PDFDocument, rgb, StandardFonts, type PDFPage } from "npm:pdf-lib@1.17.1";
+import { PDFDocument, rgb, type PDFPage } from "npm:pdf-lib@1.17.1";
 import fontkit from "npm:@pdf-lib/fontkit@1.1.1";
 import { font, logo } from "./brand.ts";
 import { sections, options } from "../property-intake/fields.mjs";
@@ -69,8 +69,8 @@ export async function generateReport(snapshot: Snapshot, photos: Uint8Array[], m
   if (mode !== "data" && photos.length !== snapshot.photos.length) throw new Error("missing_photos");
   const doc = await PDFDocument.create();
   doc.registerFontkit(fontkit);
-  const body = await doc.embedFont(font, { subset: true });
-  const titles = await doc.embedFont(StandardFonts.HelveticaBold);
+  // The bundled font is already reduced. Embedding it intact keeps glyph IDs stable across viewers.
+  const body = await doc.embedFont(font, { subset: false, features: { liga: false, clig: false } });
   const brand = await doc.embedJpg(logo);
   const glyphs = new Set(body.getCharacterSet());
   const printable = (value: string) => [...value].map(char => glyphs.has(char.codePointAt(0)!) ? char :
@@ -85,10 +85,10 @@ export async function generateReport(snapshot: Snapshot, photos: Uint8Array[], m
     page = doc.addPage([width, height]);
     page.drawRectangle({ x: 0, y: height - 118, width, height: 118, color: paper });
     page.drawImage(brand, { x: margin, y: height - 70, width: 103, height: 103 * brand.height / brand.width });
-    page.drawText("Valdiney Capistrano", { x: 171, y: height - 45, font: titles, size: 12, color: ink });
-    page.drawText("CRECI-MT 15368  ·  CNAI 43379", { x: 171, y: height - 63, font: titles, size: 9, color: muted });
+    page.drawText("Valdiney Capistrano", { x: 171, y: height - 45, font: body, size: 12, color: ink });
+    page.drawText("CRECI-MT 15368  ·  CNAI 43379", { x: 171, y: height - 63, font: body, size: 9, color: muted });
     page.drawText(mode === "photos" ? "Relatório Fotográfico" : "Ficha de Captação de Imóvel",
-      { x: margin, y: height - 101, font: titles, size: 20, color: ink });
+      { x: margin, y: height - 101, font: body, size: 20, color: ink });
     cursor = height - 145;
   };
   const ensure = (points: number) => { if (cursor < 64 + points) addPage(); };
@@ -120,7 +120,7 @@ export async function generateReport(snapshot: Snapshot, photos: Uint8Array[], m
     for (const [title, rows] of reportRows(snapshot)) {
       ensure(64);
       page!.drawRectangle({ x: margin, y: cursor - 6, width: width - margin * 2, height: 22, color: paper });
-      page!.drawText(title, { x: margin + 8, y: cursor, font: titles, size: 10, color: ink });
+      page!.drawText(title, { x: margin + 8, y: cursor, font: body, size: 10, color: ink });
       cursor -= 24;
       for (const [label, value] of rows) {
         ensure(31);
@@ -143,7 +143,7 @@ export async function generateReport(snapshot: Snapshot, photos: Uint8Array[], m
       const slot = index % 2 === 0 ? height - 444 : height - 748;
       const fit = jpeg.scaleToFit(width - 2 * margin, 250);
       page!.drawText(index === 0 ? `Fotografia principal · 1 de ${photos.length}` :
-        `Fotografia ${index + 1} de ${photos.length}`, { x: margin, y: slot + 270, font: titles, size: 10, color: ink });
+        `Fotografia ${index + 1} de ${photos.length}`, { x: margin, y: slot + 270, font: body, size: 10, color: ink });
       page!.drawImage(jpeg, { x: (width - fit.width) / 2, y: slot + (250 - fit.height) / 2, ...fit });
     }
   }
