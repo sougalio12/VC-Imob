@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import jpeg from "npm:jpeg-js@0.4.4";
-import { PDFDocument } from "npm:pdf-lib@1.17.1";
+import { PDFDict, PDFDocument, PDFName, PDFRawStream } from "npm:pdf-lib@1.17.1";
+import { font } from "../../supabase/functions/intake-reports/brand.ts";
 import { buildReport, reportRows, type Snapshot } from "../../supabase/functions/intake-reports/pdf.ts";
 import { makeIntakeEmail } from "../../supabase/functions/intake-reports/mail.ts";
 
@@ -26,6 +27,14 @@ Deno.test("Ficha A4 paginada, todos os dados e 30 imagens; fallback fotográfico
   assert.equal(full.photoReport, null);
   const pdf = await PDFDocument.load(full.attachment);
   assert.equal(pdf.getTitle(), "Ficha de Captação de Imóvel");
+  const descriptor = pdf.context.enumerateIndirectObjects().map(([, value]) => value)
+    .find((value): value is PDFDict => value instanceof PDFDict && value.has(PDFName.of("FontFile2")));
+  assert.ok(descriptor);
+  const stream = descriptor.lookup(PDFName.of("FontFile2"));
+  assert.ok(stream instanceof PDFRawStream);
+  const embedded = await new Response(new Blob([Uint8Array.from(stream.getContents())]).stream()
+    .pipeThrough(new DecompressionStream("deflate"))).arrayBuffer();
+  assert.deepEqual(new Uint8Array(embedded), font, "PDF must preserve the glyph IDs in the bundled font");
   assert.ok(pdf.getPageCount() >= 17);
   assert.ok(pdf.getPages().every(page => page.getWidth() === 595.28 && page.getHeight() === 841.89));
   const fallback = await buildReport(snapshot, photos, 1);
