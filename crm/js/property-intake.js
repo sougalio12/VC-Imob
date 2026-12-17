@@ -53,9 +53,15 @@ async function renderIntakeQueue(root, onSaved) {
   };
   more.onclick = load;
   await load();
+  const route = intakeCrmRoute();
+  if (route && root.isConnected) {
+    const [row] = await captureRows("property_ad_requests", `&id=eq.${route.requestId}&select=${INTAKE_LIST_FIELDS}`);
+    if (row && root.isConnected) await openPropertyIntake(row, onSaved, route.reportId);
+    else if (root.isConnected) status.textContent = "Cadastro indisponível nesta organização.";
+  }
 }
 
-async function openPropertyIntake(row, onSaved) {
+async function openPropertyIntake(row, onSaved, preferredReport) {
   const [{ mountIntakeFields }, { validateFields }] = await Promise.all([
     import("../../js/intake-fields.js"), import("../../supabase/functions/property-intake/fields.mjs")
   ]);
@@ -78,7 +84,7 @@ async function openPropertyIntake(row, onSaved) {
   const converted = row.intake_status === "converted";
   for (const field of form.querySelectorAll("fieldset")) field.disabled = converted;
   noteLabel.hidden = converted;
-  card.append(heading, status, protocol, authorization, gallery, form, createElement("h3", { text: "Histórico" }), timeline);
+  card.append(heading, status, protocol, authorization, gallery, form, mountIntakeReports(row, preferredReport), createElement("h3", { text: "Histórico" }), timeline);
   modal.replaceChildren(card);
   modal.classList.add("is-open");
   modal.setAttribute("aria-hidden", "false");

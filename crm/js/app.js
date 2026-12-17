@@ -95,7 +95,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   document.getElementById("menuToggle").addEventListener("click", () => toggleSidebar());
   document.getElementById("crmBackdrop").addEventListener("click", () => toggleSidebar(false));
   document.getElementById("crmModal").addEventListener("click", event => { if (event.target.id === "crmModal") closeModal(); });
-  const initialView = window.location.hash.slice(1);
+  const initialView = intakeCrmRoute() ? "acquisitions" : window.location.hash.slice(1);
   if (!accessState.is_entitled && !isDemoMode()) navigateCrm("billing", { preserveHistory: true });
   else if (CRM_VIEWS[initialView]) navigateCrm(initialView, { preserveHistory: true });
   else await renderCurrentView();

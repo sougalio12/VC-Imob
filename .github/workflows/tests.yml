@@ -17,6 +17,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      - run: npx --yes deno@2.9.9 test --config supabase/functions/intake-reports/deno.json tests/property-intake/pdf.test.ts
       - run: npx playwright install --with-deps chromium webkit
       - name: Browser tests
         run: |
@@ -24,6 +25,7 @@ jobs:
           node tests/vc-imob-2/browser.cjs
           node tests/vc-imob-2/welcome.cjs
           node tests/property-intake/browser.cjs
+          node tests/property-intake/reports-browser.cjs
           BASE_URL=http://127.0.0.1:8000 node tests/availability/browser.cjs
       - uses: actions/upload-artifact@v4
         if: always()
