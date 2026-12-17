@@ -58,7 +58,13 @@ function showStep(focus = false) {
   }
 }
 
-form.elements.cep.addEventListener("change", async () => {
+let cepTimer;
+form.elements.cep.addEventListener("input", () => {
+  clearTimeout(cepTimer);
+  cepTimer = setTimeout(fillAddress, 300);
+});
+
+async function fillAddress() {
   const cep = read().cep;
   if (!/^\d{8}$/.test(cep || "")) return;
   const names = { state: "uf", city: "localidade", neighborhood: "bairro", street: "logradouro" };
@@ -73,7 +79,7 @@ form.elements.cep.addEventListener("change", async () => {
   } catch {
     // O endereço pode ser preenchido manualmente.
   }
-});
+}
 
 async function compress(file) {
   if (!file.size || file.size > 25 * 1024 * 1024) throw Error("Use imagens de até 25 MB.");
@@ -242,7 +248,7 @@ form.addEventListener("submit", async event => {
     photos.length = 0;
     form.reset();
   } catch (problem) {
-    error.textContent = problem.message === "Failed to fetch" || problem.name === "TimeoutError"
+    error.textContent = problem instanceof TypeError || problem.name === "TimeoutError"
       ? "A conexão foi interrompida. Toque em Enviar cadastro para retomar." : problem.message;
   } finally {
     submitting = false;

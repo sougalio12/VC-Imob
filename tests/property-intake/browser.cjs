@@ -17,11 +17,18 @@ async function run(engine, device, flow) {
     let rejected = false;
     let submission;
     await page.route("https://viacep.com.br/ws/*/json/", route => route.fulfill({
+      headers: { "access-control-allow-origin": "*" },
       json: { uf: "MT", localidade: "Cidade de Teste", bairro: "Bairro de Teste", logradouro: "Rua de Teste" }
     }));
     await page.route("**/functions/v1/property-intake/*", async route => {
       const action = new URL(route.request().url()).pathname.split("/").at(-1);
-      if (action === "start") return route.fulfill({ json: { token: `${Date.now() - 2000}.${"a".repeat(64)}` } });
+      const headers = {
+        "access-control-allow-origin": "*",
+        "access-control-allow-headers": "apikey, content-type, x-intake-token, x-intake-id, x-photo-hash",
+        "access-control-allow-methods": "POST, OPTIONS"
+      };
+      if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers });
+      if (action === "start") return route.fulfill({ headers, json: { token: `${Date.now() - 2000}.${"a".repeat(64)}` } });
       if (action === "upload") {
         const body = route.request().postDataBuffer();
         const hash = route.request().headers()["x-photo-hash"];
@@ -32,10 +39,10 @@ async function run(engine, device, flow) {
           rejected = true;
           return route.abort("connectionreset");
         }
-        return route.fulfill({ json: { ok: true } });
+        return route.fulfill({ headers, json: { ok: true } });
       }
       submission = route.request().postDataJSON();
-      return route.fulfill({ json: { protocol } });
+      return route.fulfill({ headers, json: { protocol } });
     });
 
     await page.goto(`${base}/cadastro-imovel.html`);
@@ -51,7 +58,6 @@ async function run(engine, device, flow) {
     await page.getByLabel("Finalidade").selectOption(flow === "Apartamento" ? "locacao" : "venda");
     await page.getByLabel("Tipo de imóvel").selectOption(flow);
     await page.getByLabel("CEP", { exact: true }).fill("78455000");
-    await page.getByLabel("CEP", { exact: true }).press("Tab");
     await page.waitForFunction(() => document.querySelector("[name=city]").value === "Cidade de Teste");
     await advance();
     await page.getByLabel("Área total").fill("200");
