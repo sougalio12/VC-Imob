@@ -16,7 +16,7 @@ async function loadPropertyIntakeImage(image, path) {
 
 async function renderIntakeQueue(root, onSaved) {
   const panel = createElement("section", { className: "crm-panel premium-list" });
-  const title = createElement("h2", { text: "Cadastros de proprietários" });
+  const title = createElement("h2", { text: "Captação de imóveis" });
   const status = createElement("p", { className: "muted", text: "Carregando cadastros…", attrs: { role: "status" } });
   const list = createElement("div");
   const more = createElement("button", { type: "button", className: "crm-button crm-button-outline", text: "Carregar mais" });
@@ -61,7 +61,7 @@ async function openPropertyIntake(row, onSaved) {
   ]);
   const modal = document.getElementById("crmModal");
   const card = createElement("section", { className: "modal-card", attrs: { role: "dialog", "aria-modal": "true", "aria-labelledby": "intake-title" } });
-  const heading = createElement("h2", { id: "intake-title", text: "Cadastro de proprietário", attrs: { tabindex: "-1" } });
+  const heading = createElement("h2", { text: "Cadastro de proprietário", attrs: { id: "intake-title", tabindex: "-1" } });
   const status = createElement("p", { text: INTAKE_STATUS[row.intake_status] });
   const protocol = createElement("p", { text: `Protocolo ${row.id}` });
   const authorization = createElement("p", { text: `Consentimento registrado em ${formatDate(row.intake_consent_at, true)}. Divulgação ${row.intake_disclosure ? "autorizada" : "sem autorização"}.` });
@@ -104,13 +104,22 @@ async function openPropertyIntake(row, onSaved) {
       note.focus();
       return;
     }
+    let fields = null;
+    if (action === "edit") {
+      try {
+        fields = validateFields(read());
+      } catch (problem) {
+        error.textContent = problem.message;
+        return;
+      }
+    }
     const buttons = [...actions.querySelectorAll("button")];
     busy = true;
     buttons.forEach(button => { button.disabled = true; });
     try {
       const result = await callCrmRpc("review_property_intake", {
         target_request: row.id, target_version: row.intake_version, action,
-        fields: action === "edit" ? validateFields(read()) : null,
+        fields,
         reason: ["information", "rejected"].includes(action) ? reason : null
       });
       closeModal();

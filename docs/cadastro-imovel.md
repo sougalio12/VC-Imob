@@ -1,6 +1,6 @@
 # Cadastro independente de imóveis
 
-O formulário público em `/cadastro-imovel` envia os dados à Edge Function `property-intake`. O fluxo anterior de anúncio continua na função `property-ad`. No CRM, proprietários e gerentes da organização encontram a fila em **Captações → Cadastros de proprietários**.
+O formulário público em `/cadastro-imovel` envia os dados à Edge Function `property-intake`. O fluxo anterior de anúncio continua na função `property-ad`. No CRM, proprietários e gerentes da organização encontram a fila em **Captações → Captação de imóveis**.
 
 ## Publicação
 
