@@ -60,3 +60,8 @@ entrypoint = "./functions/property-ad/index.ts"
 enabled = true
 verify_jwt = false
 entrypoint = "./functions/billing-provider-event/index.ts"
+
+[functions.property-intake]
+enabled = true
+verify_jwt = false
+entrypoint = "./functions/property-intake/index.ts"

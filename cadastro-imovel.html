@@ -1,1 +1,59 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Cadastro de imóvel | VC Imob</title><link rel="stylesheet" href="/css/cadastro-imovel.css"></head><body><main><header><img src="/assets/images/4d6f85cd-fe07-4c5c-bbbf-be216a48a1b1.jpeg" alt="VC Imob"><h1>Cadastre seu imóvel</h1><p>Valdiney Capistrano Imóveis</p><p>Envie os dados para avaliação. Não haverá publicação automática.</p></header><form id="cadastro"><fieldset><legend>1. Proprietário</legend><label>Nome completo<input name="name" type="text" maxlength="120" required></label><label>WhatsApp<input name="phone" type="tel" maxlength="24" required></label><label>E-mail<input name="email" type="email" maxlength="100" ></label><label>Horário de contato<select name="preferredTime"><option>Manhã</option><option>Tarde</option><option>Noite</option></select></label></fieldset><fieldset><legend>2. Imóvel</legend><label>Finalidade<select name="purpose"><option>Venda</option><option>Locação</option><option>Venda ou locação</option></select></label><label>Tipo<select name="propertyType"><option>Casa</option><option>Apartamento</option><option>Terreno</option><option>Comercial</option><option>Chácara</option><option>Fazenda</option><option>Outro</option></select></label><label>Cidade e bairro<input name="location" type="text" maxlength="160" required></label><label>Endereço e complemento<input name="address" type="text" maxlength="100" ></label><label>CEP<input name="cep" type="text" maxlength="9" ></label></fieldset><fieldset><legend>3. Características</legend><label>Área total (m²)<input name="area" type="number" min="0" max="100000000" step="any" ></label><label>Área construída (m²)<input name="built" type="number" min="0" max="100000000" step="any" ></label><label>Quartos<input name="rooms" type="number" min="0" max="100000000" step="any" ></label><label>Suítes<input name="suites" type="number" min="0" max="100000000" step="any" ></label><label>Banheiros<input name="baths" type="number" min="0" max="100000000" step="any" ></label><label>Vagas<input name="garage" type="number" min="0" max="100000000" step="any" ></label><p>Diferenciais</p><label><input type="checkbox" name="features" value="Piscina"> Piscina</label><label><input type="checkbox" name="features" value="Energia solar"> Energia solar</label><label><input type="checkbox" name="features" value="Poço"> Poço</label><label><input type="checkbox" name="features" value="Planejados"> Planejados</label><label><input type="checkbox" name="features" value="Ar-condicionado"> Ar-condicionado</label><label><input type="checkbox" name="features" value="Segurança"> Segurança</label><label><input type="checkbox" name="features" value="Área gourmet"> Área gourmet</label></fieldset><fieldset><legend>4. Negociação</legend><label>Preço pretendido (R$)<input name="approximateValue" type="text" maxlength="80" required></label><label>Condomínio e IPTU<input name="fees" type="text" maxlength="60" ></label><label>Documentação<select name="docs"><option>Não informado</option><option>Escritura e matrícula</option><option>Contrato</option><option>Em regularização</option></select></label><label>Financiamento / saldo devedor<input name="finance" type="text" maxlength="60" ></label><label>Aceita permuta?<select name="trade"><option>A combinar</option><option>Sim</option><option>Não</option></select></label></fieldset><fieldset><legend>5. Observações e autorização</legend><label>Observações<textarea name="notes" maxlength="200" rows="3"></textarea></label><label><input type="checkbox" name="consent" required> Autorizo o tratamento dos dados para avaliação e contato sobre este imóvel.</label><label><input type="checkbox" name="publish"> Autorizo divulgação após revisão e confirmação das condições.</label><p>As fotos serão solicitadas separadamente pelo corretor. Não envie documentos pessoais.</p></fieldset><div hidden><input name="website" tabindex="-1" autocomplete="off"></div><p id="status" role="status" aria-live="polite"></p><button>Enviar cadastro</button></form><footer>CRECI-MT 15368 · CNAI 43379</footer></main><script src="/js/site-lead.js"></script><script src="/js/cadastro-imovel.js" defer></script></body></html>
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <title>Cadastro de imóvel | VC Imob</title>
+  <link rel="stylesheet" href="/css/cadastro-imovel.css">
+  <script src="/js/site-lead.js" defer></script>
+  <script type="module" src="/js/cadastro-imovel.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <img src="/assets/images/4d6f85cd-fe07-4c5c-bbbf-be216a48a1b1.jpeg" alt="VC Imob" width="80" height="80">
+      <h1>Cadastre seu imóvel</h1>
+      <p>Envie os dados e as fotos para avaliação de Valdiney Capistrano.</p>
+    </header>
+    <section id="form-panel" aria-label="Cadastro de imóvel">
+      <label for="steps" id="step-label">Etapa 1 de 6</label>
+      <progress id="steps" value="1" max="6"></progress>
+      <p class="hint">* Campo obrigatório</p>
+      <form id="cadastro" novalidate hidden>
+        <fieldset id="photos">
+          <legend>Fotos e autorizações</legend>
+          <p>Adicione até 30 fotos. Escolha a principal e ajuste a ordem antes de enviar. Evite fotografar documentos ou pessoas.</p>
+          <div class="photo-controls">
+            <label>Escolher da galeria<input id="gallery" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif" multiple></label>
+            <label>Tirar foto<input id="camera" type="file" accept="image/*" capture="environment"></label>
+          </div>
+          <p id="photo-message" role="status"></p>
+          <ol id="photo-list"></ol>
+          <label class="check"><input type="checkbox" name="consent" required> Concordo com o tratamento dos meus dados para avaliação do imóvel e contato sobre este cadastro. *</label>
+          <label class="check"><input type="checkbox" name="publish"> Autorizo a divulgação dos dados do imóvel e das fotos após revisão do corretor.</label>
+          <p><a href="/crm/privacidade.html" target="_blank" rel="noopener">Política de privacidade</a></p>
+        </fieldset>
+        <div hidden><label>Deixe em branco<input name="website" tabindex="-1" autocomplete="off"></label></div>
+        <p id="error" role="alert"></p>
+        <div id="sending" hidden>
+          <label for="upload-progress" id="upload-label">Enviando</label>
+          <progress id="upload-progress" max="1" value="0"></progress>
+        </div>
+        <div class="actions">
+          <button type="button" id="previous">Voltar</button>
+          <button type="submit" id="next">Continuar</button>
+        </div>
+      </form>
+      <noscript>Ative o JavaScript para preencher e enviar o cadastro.</noscript>
+    </section>
+    <section id="success" hidden tabindex="-1" aria-labelledby="success-title">
+      <h2 id="success-title">Cadastro recebido</h2>
+      <p>Guarde o protocolo para acompanhar a solicitação com o corretor.</p>
+      <output id="protocol"></output>
+    </section>
+    <footer>Valdiney Capistrano · CRECI-MT 15368 · CNAI 43379</footer>
+  </main>
+</body>
+</html>

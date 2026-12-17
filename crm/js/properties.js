@@ -9,11 +9,15 @@ function propertyMediaUrl(path) {
 }
 
 function createPropertyThumbnail(path, alt) {
-  const image = createElement("img", { src: propertyMediaUrl(path), alt, attrs: { decoding: "async" } });
-  image.addEventListener("error", () => {
+  const privatePhoto = path?.startsWith("private-intake:");
+  const image = createElement("img", { alt, attrs: { decoding: "async", referrerpolicy: "no-referrer" } });
+  const unavailable = () => {
     image.hidden = true;
     image.after(createElement("span", { className: "media-thumbnail-error", text: "Miniatura indisponível", attrs: { role: "status" } }));
-  }, { once: true });
+  };
+  image.addEventListener("error", unavailable, { once: true });
+  if (privatePhoto) loadPropertyIntakeImage(image, path.slice("private-intake:".length)).catch(unavailable);
+  else image.src = propertyMediaUrl(path);
   return image;
 }
 
@@ -194,6 +198,9 @@ async function openPropertyModal(property) {
       if (published.control.checked && !["available", "reserved"].includes(controls.status.value)) throw new Error("Para publicar, escolha o status Disponível ou Reservado.");
       const payload = Object.fromEntries(Object.entries(controls).map(([key, control]) => [key, control.value]));
       Object.assign(payload, { description: description.control.value, features: features.control.value, is_published: published.control.checked, featured: featured.control.checked, broker_name: values.broker_name || getDisplayName(profile), broker_creci: values.broker_creci || profile.creci, publication_date: values.publication_date });
+      if (published.control.checked && media.some(item => item.storage_path.startsWith("private-intake:"))) {
+        throw new Error("Para publicar, substitua as fotos privadas por imagens com divulgação autorizada.");
+      }
       const missing = propertyPublicationRequirements(payload, media);
       if (published.control.checked && missing.required.length) throw new Error(`Para publicar, informe: ${missing.required.join(", ")}.`);
       if (published.control.checked && form.dataset.publicationReviewed !== "yes") {
